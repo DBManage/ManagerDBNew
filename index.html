@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DB Manage — Projects</title>
+
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#f3f5f9;color:#172033}
 header{background:linear-gradient(135deg,#0b1220,#18263d);color:white;padding:22px 24px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 18px #10182818}
@@ -27,15 +28,89 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 @media(max-width:980px){.summary{grid-template-columns:repeat(2,1fr)}.board{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){.summary{grid-template-columns:1fr}.board{grid-template-columns:1fr}.column{min-height:100px}header{padding:18px}.board{gap:12px}}
+
+.vinyl-nav{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.nav-btn{background:#fff;border:1px solid #d0d5dd;color:#344054}
+.nav-btn.active{background:#111827;color:#fff;border-color:#111827}
+.page{display:none}.page.active{display:block}
+.vinyl-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.vinyl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.vinyl-card{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:17px;box-shadow:0 3px 12px #1018280b}
+.vinyl-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.vinyl-color{font-weight:850;font-size:17px}
+.vinyl-swatch{width:24px;height:24px;border-radius:7px;border:1px solid #d0d5dd;flex:none}
+.vinyl-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+.vinyl-stat{background:#f8fafc;border-radius:10px;padding:11px}
+.vinyl-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#667085;font-weight:800}
+.vinyl-value{font-size:20px;font-weight:850;margin-top:3px}
+.vinyl-actions{display:flex;gap:7px;margin-top:13px}
+.vinyl-actions button{font-size:12px;padding:7px 9px}
+.vinyl-low{color:#b42318}
+.vinyl-empty{background:#fff;border:1px dashed #d0d5dd;border-radius:16px;padding:45px;text-align:center;color:#667085}
+.amount-help{font-size:13px;color:#667085;line-height:1.45;margin-top:6px}
+@media(max-width:980px){.vinyl-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.vinyl-grid{grid-template-columns:1fr}.vinyl-meta{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
-<header><div><h1>DB Manage</h1><div class="sub">Clients & Projects</div></div><button class="primary" onclick="openModal()">+ New Project</button></header>
-<main>
-<div class="summary"><div class="summary-box"><div class="summary-label">Create Design</div><div class="summary-total" id="totalCreate">0</div></div><div class="summary-box"><div class="summary-label">Start Printing</div><div class="summary-total" id="totalPrint">0</div></div><div class="summary-box"><div class="summary-label">In Progress</div><div class="summary-total" id="totalProgress">0</div></div><div class="summary-box"><div class="summary-label">Done</div><div class="summary-total" id="totalDone">0</div></div></div>
-<div class="toolbar"><button class="secondary" onclick="clearAll()">Clear all projects</button></div>
-<div class="board" id="board"></div>
+<header>
+<div><h1>DB Manage</h1><div class="sub">Clients & Projects</div></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+  <button class="primary" id="newProjectBtn" onclick="openModal()">+ New Project</button>
+</div>
+</header>
+<main id="appMain">
+<div class="vinyl-nav">
+  <button id="projectsTab" class="nav-btn active" onclick="showPage('projects')">Projects</button>
+  <button id="vinylTab" class="nav-btn" onclick="showPage('vinyl')">Vinyl Management</button>
+</div>
+
+<section id="projectsPage" class="page active">
+  <div class="summary"><div class="summary-box"><div class="summary-label">Create Design</div><div class="summary-total" id="totalCreate">0</div></div><div class="summary-box"><div class="summary-label">Start Printing</div><div class="summary-total" id="totalPrint">0</div></div><div class="summary-box"><div class="summary-label">In Progress</div><div class="summary-total" id="totalProgress">0</div></div><div class="summary-box"><div class="summary-label">Done</div><div class="summary-total" id="totalDone">0</div></div></div>
+  <div class="toolbar">
+    <button class="secondary" onclick="exportBackup()">Export Backup</button>
+    <label class="secondary" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Import Backup<input type="file" accept="application/json,.json" onchange="importBackup(event)" style="display:none"></label>
+    <button class="secondary" onclick="clearAll()">Clear all projects</button>
+  </div>
+  <div class="board" id="board"></div>
+</section>
+
+<section id="vinylPage" class="page">
+  <div class="vinyl-toolbar">
+    <button class="primary" onclick="openVinylModal()">+ Add Vinyl Roll</button>
+    <button class="secondary" onclick="refreshVinyl()">Refresh</button>
+  </div>
+  <div class="vinyl-grid" id="vinylGrid"></div>
+</section>
 </main>
+
+
+<div class="modal" id="vinylModal"><div class="box">
+<h2 style="margin:0">Add Vinyl Roll</h2>
+<label>Vinyl color</label><input id="vinylColor" placeholder="Example: Gloss Black">
+<label>Roll length (yards)</label><input id="vinylLength" type="number" min="0" step="0.01" placeholder="Example: 10">
+<label>Currently remaining (yards)</label><input id="vinylRemaining" type="number" min="0" step="0.01" placeholder="Example: 10">
+<label>Color swatch</label><input id="vinylSwatch" type="color" value="#111111" style="height:46px;padding:5px">
+<div class="modal-actions"><button class="secondary" onclick="closeVinylModal()">Cancel</button><button class="primary" onclick="addVinyl()">Add Vinyl</button></div>
+</div></div>
+
+<div class="modal" id="vinylUseModal"><div class="box">
+<h2 style="margin:0">Enter Printed Amount</h2>
+<div id="vinylUseTitle" class="amount-help"></div>
+<label>Amount printed / used (yards)</label>
+<input id="vinylUseAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2.5">
+<div id="vinylUseRemaining" class="amount-help"></div>
+<div class="modal-actions"><button class="secondary" onclick="closeVinylUseModal()">Cancel</button><button class="primary" onclick="saveVinylUse()">Save Amount</button></div>
+</div></div>
+
+<div class="modal" id="vinylEditModal"><div class="box">
+<h2 style="margin:0">Edit Vinyl Roll</h2>
+<div id="vinylEditTitle" class="amount-help"></div>
+<label>Remaining (yards)</label>
+<input id="vinylEditRemaining" type="number" min="0" step="0.01" inputmode="decimal">
+<div class="modal-actions"><button class="secondary" onclick="closeVinylEditModal()">Cancel</button><button class="primary" onclick="saveVinylEdit()">Save Changes</button></div>
+</div></div>
 
 <div class="modal" id="modal"><div class="box">
 <h2 style="margin:0">New Project</h2>
@@ -46,46 +121,182 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 <div class="modal-actions"><button class="secondary" onclick="closeModal()">Cancel</button><button class="primary" onclick="addProject()">Add Project</button></div>
 </div></div>
 
+
 <script>
+/* DB Manage — local, password-free version.
+   Projects and vinyl inventory are saved in this browser on this device.
+   Use the Export Backup button to keep a portable copy of your data.
+*/
 const statuses=["Create Design","Start Printing","In Progress","Done"];
-let projects=JSON.parse(localStorage.getItem("divineProjects")||"[]");
-function save(){localStorage.setItem("divineProjects",JSON.stringify(projects))}
-function openModal(){document.getElementById("modal").classList.add("open");document.getElementById("client").focus()}
-function closeModal(){document.getElementById("modal").classList.remove("open")}
+const localKey="divineProjects";
+const vinylKey="divineVinylRolls";
+let projects=readStore(localKey,[]);
+let vinylRolls=readStore(vinylKey,[]);
+let vinylUseRollId=null;
+let vinylEditRollId=null;
+
+function readStore(key,fallback){
+  try { const value=JSON.parse(localStorage.getItem(key)); return Array.isArray(value)?value:fallback; }
+  catch(e){ return fallback; }
+}
+function saveProjects(){localStorage.setItem(localKey,JSON.stringify(projects));}
+function saveVinyl(){localStorage.setItem(vinylKey,JSON.stringify(vinylRolls));}
+
+function openModal(){document.getElementById("modal").classList.add("open");document.getElementById("client").focus();}
+function closeModal(){document.getElementById("modal").classList.remove("open");}
 function addProject(){
- const client=document.getElementById("client").value.trim(); if(!client)return alert("Enter a client name.");
- projects.push({id:Date.now(),client,vehicle:document.getElementById("vehicle").value,vehicleType:document.getElementById("vehicleType").value.trim(),dueDate:document.getElementById("dueDate").value,status:"Create Design"});save();render();closeModal();document.getElementById("client").value="";
+  const client=document.getElementById("client").value.trim();
+  if(!client)return alert("Enter a client name.");
+  projects.push({id:Date.now(),client,vehicle:document.getElementById("vehicle").value,
+    vehicleType:document.getElementById("vehicleType").value.trim(),
+    dueDate:document.getElementById("dueDate").value,status:"Create Design"});
+  saveProjects();render();closeModal();
+  document.getElementById("client").value="";
+  document.getElementById("vehicleType").value="";
+  document.getElementById("dueDate").value="";
 }
-function move(id,status){const p=projects.find(x=>x.id===id);if(p){p.status=status;save();render()}}
-function remove(id){projects=projects.filter(x=>x.id!==id);save();render()}
-function clearAll(){if(projects.length && confirm("Delete all projects?")){projects=[];save();render()}}
+function move(id,status){const p=projects.find(x=>String(x.id)===String(id));if(p){p.status=status;saveProjects();render();}}
+function remove(id){if(confirm("Delete this project?")){projects=projects.filter(x=>String(x.id)!==String(id));saveProjects();render();}}
+function clearAll(){if(projects.length&&confirm("Delete all projects?")){projects=[];saveProjects();render();}}
+
 function render(){
- document.getElementById("totalCreate").textContent=projects.filter(p=>p.status==="Create Design").length;
- document.getElementById("totalPrint").textContent=projects.filter(p=>p.status==="Start Printing").length;
- document.getElementById("totalProgress").textContent=projects.filter(p=>p.status==="In Progress").length;
- document.getElementById("totalDone").textContent=projects.filter(p=>p.status==="Done").length;
- const board=document.getElementById("board"); board.innerHTML="";
- statuses.forEach(s=>{
-  const col=document.createElement("section");col.className="column";
-  const items=projects.filter(p=>p.status===s);
-  col.innerHTML=`<h2>${s}<span class="count">${items.length}</span></h2>`;
-  if(!items.length)col.innerHTML+=`<div class="empty">No projects here</div>`;
-  items.forEach(p=>{
-   const card=document.createElement("div");card.className="card";
-   card.innerHTML=`<div class="name">${esc(p.client)}</div><div class="type">${esc(p.vehicle)}${p.vehicleType?" · "+esc(p.vehicleType):""}</div>${p.dueDate?`<div style="margin-top:8px;font-size:12px;color:#667085">Due: ${new Date(p.dueDate+"T00:00:00").toLocaleDateString()}</div>`:""}
-   <div class="actions">
-    ${s!=="Create Design"?`<button class="secondary" onclick="move(${p.id},'Create Design')">← Design</button>`:""}
-    ${s==="Create Design"?`<button class="secondary" onclick="move(${p.id},'Start Printing')">Start Printing →</button>`:""}
-    ${s==="Start Printing"?`<button class="secondary" onclick="move(${p.id},'In Progress')">In Progress →</button>`:""}
-    ${s==="In Progress"?`<button class="secondary" onclick="move(${p.id},'Done')">Done →</button>`:""}
-    <button class="secondary" onclick="remove(${p.id})">Delete</button>
-   </div>`;
-   col.appendChild(card);
+  document.getElementById("totalCreate").textContent=projects.filter(p=>p.status==="Create Design").length;
+  document.getElementById("totalPrint").textContent=projects.filter(p=>p.status==="Start Printing").length;
+  document.getElementById("totalProgress").textContent=projects.filter(p=>p.status==="In Progress").length;
+  document.getElementById("totalDone").textContent=projects.filter(p=>p.status==="Done").length;
+  const board=document.getElementById("board");board.innerHTML="";
+  statuses.forEach(s=>{
+    const col=document.createElement("section");col.className="column";
+    const items=projects.filter(p=>p.status===s);
+    col.innerHTML=`<h2>${s}<span class="count">${items.length}</span></h2>`;
+    if(!items.length)col.innerHTML+=`<div class="empty">No projects here</div>`;
+    items.forEach(p=>{
+      const card=document.createElement("div");card.className="card";
+      card.innerHTML=`<div class="name">${esc(p.client)}</div><div class="type">${esc(p.vehicle||"")}${p.vehicleType?" · "+esc(p.vehicleType):""}</div>${p.dueDate?`<div style="margin-top:8px;font-size:12px;color:#667085">Due: ${new Date(p.dueDate+"T00:00:00").toLocaleDateString()}</div>`:""}
+      <div class="actions">
+        ${s!=="Create Design"?`<button class="secondary" onclick="move('${String(p.id).replace(/'/g,"\\'")}','Create Design')">← Design</button>`:""}
+        ${s==="Create Design"?`<button class="secondary" onclick="move('${String(p.id).replace(/'/g,"\\'")}','Start Printing')">Start Printing →</button>`:""}
+        ${s==="Start Printing"?`<button class="secondary" onclick="move('${String(p.id).replace(/'/g,"\\'")}','In Progress')">In Progress →</button>`:""}
+        ${s==="In Progress"?`<button class="secondary" onclick="move('${String(p.id).replace(/'/g,"\\'")}','Done')">Done →</button>`:""}
+        <button class="secondary" onclick="remove('${String(p.id).replace(/'/g,"\\'")}')">Delete</button>
+      </div>`;
+      col.appendChild(card);
+    });
+    board.appendChild(col);
   });
-  board.appendChild(col);
- })
 }
-function esc(x){return x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function showPage(page){
+  const isVinyl=page==="vinyl";
+  document.getElementById("projectsPage").classList.toggle("active",!isVinyl);
+  document.getElementById("vinylPage").classList.toggle("active",isVinyl);
+  document.getElementById("projectsTab").classList.toggle("active",!isVinyl);
+  document.getElementById("vinylTab").classList.toggle("active",isVinyl);
+  if(isVinyl)renderVinyl();
+}
+function openVinylModal(){
+  document.getElementById("vinylColor").value="";
+  document.getElementById("vinylLength").value="";
+  document.getElementById("vinylRemaining").value="";
+  document.getElementById("vinylSwatch").value="#111111";
+  document.getElementById("vinylModal").classList.add("open");
+  document.getElementById("vinylColor").focus();
+}
+function closeVinylModal(){document.getElementById("vinylModal").classList.remove("open");}
+function addVinyl(){
+  const color=document.getElementById("vinylColor").value.trim();
+  const length=parseFloat(document.getElementById("vinylLength").value);
+  const remainingRaw=document.getElementById("vinylRemaining").value;
+  const remaining=remainingRaw===""?length:parseFloat(remainingRaw);
+  const swatch=document.getElementById("vinylSwatch").value||"#111111";
+  if(!color)return alert("Enter a vinyl color.");
+  if(!Number.isFinite(length)||length<=0)return alert("Enter a valid roll length.");
+  if(!Number.isFinite(remaining)||remaining<0||remaining>length)return alert("Remaining amount must be between 0 and the roll length.");
+  vinylRolls.push({id:String(Date.now()),color,rollLength:length,remaining,swatch,createdAt:new Date().toISOString()});
+  saveVinyl();closeVinylModal();renderVinyl();
+}
+function closeVinylUseModal(){document.getElementById("vinylUseModal").classList.remove("open");vinylUseRollId=null;}
+function openVinylUseModal(id){
+  const roll=vinylRolls.find(r=>String(r.id)===String(id));
+  if(!roll)return alert("Could not find that vinyl roll.");
+  vinylUseRollId=String(roll.id);
+  document.getElementById("vinylUseTitle").textContent=`${roll.color} • ${formatYards(roll.remaining)} yd currently remaining`;
+  document.getElementById("vinylUseAmount").value="";
+  document.getElementById("vinylUseRemaining").textContent="Enter the amount you printed. The remaining balance will be updated automatically.";
+  document.getElementById("vinylUseModal").classList.add("open");
+  setTimeout(()=>document.getElementById("vinylUseAmount").focus(),50);
+}
+function saveVinylUse(){
+  const amount=parseFloat(document.getElementById("vinylUseAmount").value);
+  if(!Number.isFinite(amount)||amount<=0)return alert("Enter a valid printed amount greater than 0.");
+  const roll=vinylRolls.find(r=>String(r.id)===String(vinylUseRollId));
+  if(!roll)return alert("Could not find that vinyl roll.");
+  if(amount>roll.remaining)return alert(`You only have ${formatYards(roll.remaining)} yd remaining on this roll.`);
+  roll.remaining=Math.max(0,roll.remaining-amount);
+  saveVinyl();closeVinylUseModal();renderVinyl();
+}
+function closeVinylEditModal(){document.getElementById("vinylEditModal").classList.remove("open");vinylEditRollId=null;}
+function openVinylEditModal(id){
+  const roll=vinylRolls.find(r=>String(r.id)===String(id));
+  if(!roll)return alert("Could not find that vinyl roll.");
+  vinylEditRollId=String(id);
+  document.getElementById("vinylEditTitle").textContent=`${roll.color} • Original roll: ${formatYards(roll.rollLength)} yd`;
+  document.getElementById("vinylEditRemaining").value=roll.remaining;
+  document.getElementById("vinylEditModal").classList.add("open");
+  setTimeout(()=>document.getElementById("vinylEditRemaining").focus(),50);
+}
+function saveVinylEdit(){
+  const roll=vinylRolls.find(r=>String(r.id)===String(vinylEditRollId));
+  if(!roll)return alert("Could not find that vinyl roll.");
+  const remaining=parseFloat(document.getElementById("vinylEditRemaining").value);
+  if(!Number.isFinite(remaining)||remaining<0||remaining>roll.rollLength)return alert("Enter a valid amount between 0 and the original roll length.");
+  roll.remaining=remaining;saveVinyl();closeVinylEditModal();renderVinyl();
+}
+function removeVinyl(id){
+  const roll=vinylRolls.find(r=>String(r.id)===String(id));if(!roll)return;
+  if(confirm(`Delete the ${roll.color} vinyl roll?`)){vinylRolls=vinylRolls.filter(r=>String(r.id)!==String(id));saveVinyl();renderVinyl();}
+}
+function refreshVinyl(){vinylRolls=readStore(vinylKey,[]);renderVinyl();}
+function formatYards(n){const x=Number(n)||0;return Number.isInteger(x)?String(x):x.toFixed(2).replace(/0+$/,"").replace(/\.$/,"");}
+function renderVinyl(){
+  const grid=document.getElementById("vinylGrid");if(!grid)return;
+  if(!vinylRolls.length){grid.innerHTML='<div class="vinyl-empty" style="grid-column:1/-1"><strong>No vinyl rolls yet.</strong><div style="margin-top:7px">Add your first roll to start tracking your inventory.</div></div>';return;}
+  grid.innerHTML="";
+  vinylRolls.forEach(r=>{
+    const pct=r.rollLength?Math.max(0,Math.min(100,(r.remaining/r.rollLength)*100)):0;
+    const card=document.createElement("div");card.className="vinyl-card";
+    const id=String(r.id).replace(/'/g,"\\'");
+    card.innerHTML=`<div class="vinyl-head"><div style="display:flex;align-items:center;gap:9px"><span class="vinyl-swatch" style="background:${esc(r.swatch||"#111111")}"></span><div class="vinyl-color">${esc(r.color)}</div></div><div style="font-size:12px;color:#667085">${formatYards(pct)}%</div></div>
+    <div style="height:8px;background:#eaecf0;border-radius:20px;margin-top:14px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${esc(r.swatch||"#111111")};border-radius:20px"></div></div>
+    <div class="vinyl-meta"><div class="vinyl-stat"><div class="vinyl-label">Roll length</div><div class="vinyl-value">${formatYards(r.rollLength)} yd</div></div><div class="vinyl-stat"><div class="vinyl-label">Remaining</div><div class="vinyl-value ${r.remaining<=0?'vinyl-low':''}">${formatYards(r.remaining)} yd</div></div></div>
+    <div class="vinyl-actions"><button class="primary" onclick="openVinylUseModal('${id}')">Enter Printed Amount</button><button class="secondary" onclick="openVinylEditModal('${id}')">Edit</button><button class="secondary" onclick="removeVinyl('${id}')">Delete</button></div>`;
+    grid.appendChild(card);
+  });
+}
+function exportBackup(){
+  const backup={app:"DB Manage",version:1,exportedAt:new Date().toISOString(),projects,vinylRolls};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");
+  a.href=url;a.download="DB-Manage-backup.json";a.click();URL.revokeObjectURL(url);
+}
+function importBackup(event){
+  const file=event.target.files&&event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!data||!Array.isArray(data.projects)||!Array.isArray(data.vinylRolls))throw new Error("This is not a DB Manage backup.");
+      if(!confirm("Import this backup and replace the projects and vinyl currently saved in this browser?"))return;
+      projects=data.projects;vinylRolls=data.vinylRolls;saveProjects();saveVinyl();render();renderVinyl();
+      alert("Backup imported successfully.");
+    }catch(e){alert("Could not import backup: "+e.message);}
+    finally{event.target.value="";}
+  };
+  reader.readAsText(file);
+}
 render();
+renderVinyl();
 </script>
+
 </body></html>
