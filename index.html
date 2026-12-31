@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DB Manage — Projects</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DB Manage">
+
 
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#f3f5f9;color:#172033}
@@ -51,6 +59,27 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 @media(max-width:980px){.vinyl-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){.vinyl-grid{grid-template-columns:1fr}.vinyl-meta{grid-template-columns:1fr 1fr}}
 
+
+.finance-totals{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px}
+.finance-total-card{background:#fff;border:1px solid #e5e9f0;border-radius:15px;padding:17px 19px;box-shadow:0 4px 16px #1018280b}
+.finance-total-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#667085}
+.finance-total-value{font-size:30px;font-weight:850;margin-top:7px;color:#101828}
+.finance-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.finance-picker{display:flex;flex-direction:column;gap:5px}
+.finance-picker label{font-size:12px;font-weight:750;color:#475467}
+.finance-picker select{min-width:130px;border:1px solid #d0d5dd;border-radius:10px;padding:11px 12px;background:white;color:#172033;font:inherit}
+.finance-upload{display:inline-flex;align-items:center;cursor:pointer}
+.finance-help{color:#667085;font-size:13px;margin:4px 0 16px}
+.finance-weeks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.finance-week{background:#fff;border:1px solid #e5e9f0;border-radius:15px;padding:15px;box-shadow:0 3px 12px #1018280b}
+.finance-week-head{display:flex;justify-content:space-between;align-items:center;font-weight:800;margin-bottom:10px}
+.finance-week-total{color:#101828;font-size:14px}
+.finance-day{display:grid;grid-template-columns:minmax(92px,1fr) minmax(100px,140px);gap:10px;align-items:center;padding:7px 0;border-top:1px solid #f0f2f5}
+.finance-day-name{font-size:13px;color:#344054}
+.finance-day-name small{display:block;color:#98a2b3;font-size:11px}
+.finance-day input{width:100%;border:1px solid #d0d5dd;border-radius:8px;padding:9px 10px;font:inherit;text-align:right}
+@media(max-width:700px){.finance-weeks{grid-template-columns:1fr}.finance-totals{gap:8px}.finance-total-card{padding:13px}.finance-total-value{font-size:23px}.finance-picker select{min-width:115px}}
+
 </style>
 </head>
 <body>
@@ -64,6 +93,7 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 <div class="vinyl-nav">
   <button id="projectsTab" class="nav-btn active" onclick="showPage('projects')">Projects</button>
   <button id="vinylTab" class="nav-btn" onclick="showPage('vinyl')">Vinyl Management</button>
+  <button id="financeTab" class="nav-btn" onclick="showPage('finance')">Finance</button>
 </div>
 
 <section id="projectsPage" class="page active">
@@ -82,6 +112,21 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
     <button class="secondary" onclick="refreshVinyl()">Refresh</button>
   </div>
   <div class="vinyl-grid" id="vinylGrid"></div>
+</section>
+
+<section id="financePage" class="page">
+  <div class="finance-totals">
+    <div class="finance-total-card"><div class="finance-total-label">Monthly Total</div><div class="finance-total-value" id="financeMonthTotal">$0.00</div></div>
+    <div class="finance-total-card"><div class="finance-total-label">Yearly Total</div><div class="finance-total-value" id="financeYearTotal">$0.00</div></div>
+  </div>
+  <div class="finance-toolbar">
+    <div class="finance-picker"><label for="financeMonth">Month</label><select id="financeMonth" onchange="renderFinance()"></select></div>
+    <div class="finance-picker"><label for="financeYear">Year</label><select id="financeYear" onchange="renderFinance()"></select></div>
+    <label class="secondary finance-upload">Import Google Sheets / Excel<input id="financeImportFile" type="file" accept=".xlsx,.xls,.csv" onchange="importFinanceFile(event)" hidden></label>
+    <button class="secondary" onclick="exportFinanceCSV()">Export Finance CSV</button>
+  </div>
+  <div class="finance-help">Enter the amount earned each day. Weekly and monthly totals update automatically and save on this device.</div>
+  <div id="financeWeeks" class="finance-weeks"></div>
 </section>
 </main>
 
@@ -122,6 +167,7 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 </div></div>
 
 
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 /* DB Manage — local, password-free version.
    Projects and vinyl inventory are saved in this browser on this device.
@@ -187,14 +233,19 @@ function render(){
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
+
 function showPage(page){
-  const isVinyl=page==="vinyl";
-  document.getElementById("projectsPage").classList.toggle("active",!isVinyl);
+  const isVinyl=page==="vinyl",isFinance=page==="finance";
+  document.getElementById("projectsPage").classList.toggle("active",page==="projects");
   document.getElementById("vinylPage").classList.toggle("active",isVinyl);
-  document.getElementById("projectsTab").classList.toggle("active",!isVinyl);
+  document.getElementById("financePage").classList.toggle("active",isFinance);
+  document.getElementById("projectsTab").classList.toggle("active",page==="projects");
   document.getElementById("vinylTab").classList.toggle("active",isVinyl);
+  document.getElementById("financeTab").classList.toggle("active",isFinance);
   if(isVinyl)renderVinyl();
+  if(isFinance)renderFinance();
 }
+
 function openVinylModal(){
   document.getElementById("vinylColor").value="";
   document.getElementById("vinylLength").value="";
@@ -275,7 +326,7 @@ function renderVinyl(){
   });
 }
 function exportBackup(){
-  const backup={app:"DB Manage",version:1,exportedAt:new Date().toISOString(),projects,vinylRolls};
+  const backup={app:"DB Manage",version:2,exportedAt:new Date().toISOString(),projects,vinylRolls,financeDaily};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download="DB-Manage-backup.json";a.click();URL.revokeObjectURL(url);
@@ -288,15 +339,128 @@ function importBackup(event){
       const data=JSON.parse(reader.result);
       if(!data||!Array.isArray(data.projects)||!Array.isArray(data.vinylRolls))throw new Error("This is not a DB Manage backup.");
       if(!confirm("Import this backup and replace the projects and vinyl currently saved in this browser?"))return;
-      projects=data.projects;vinylRolls=data.vinylRolls;saveProjects();saveVinyl();render();renderVinyl();
+      projects=data.projects;vinylRolls=data.vinylRolls;if(data.financeDaily&&typeof data.financeDaily==="object")financeDaily=data.financeDaily;saveProjects();saveVinyl();saveFinance();render();renderVinyl();renderFinance();
       alert("Backup imported successfully.");
     }catch(e){alert("Could not import backup: "+e.message);}
     finally{event.target.value="";}
   };
   reader.readAsText(file);
 }
+
+// Finance tracker. Daily income is stored locally by ISO date.
+const financeKey="divineFinanceDaily";
+let financeDaily=readFinanceStore();
+const financeMonths=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function readFinanceStore(){try{const x=JSON.parse(localStorage.getItem(financeKey)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{};}catch(e){return {};}}
+function saveFinance(){localStorage.setItem(financeKey,JSON.stringify(financeDaily));}
+function money(n){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(n)||0);}
+function financeDateKey(y,m,d){return `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;}
+function financeAmount(key){const n=Number(financeDaily[key]);return Number.isFinite(n)?n:0;}
+function initFinanceSelectors(){
+  const ms=document.getElementById("financeMonth"),ys=document.getElementById("financeYear");
+  if(!ms.options.length)financeMonths.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;ms.appendChild(o);});
+  if(!ys.options.length){const current=new Date().getFullYear();for(let y=current-5;y<=current+2;y++){const o=document.createElement("option");o.value=y;o.textContent=y;ys.appendChild(o);}ys.value=current;}
+  if(!ms.dataset.ready){ms.value=new Date().getMonth();ms.dataset.ready="1";}
+}
+function renderFinance(){
+  initFinanceSelectors();
+  const month=Number(document.getElementById("financeMonth").value),year=Number(document.getElementById("financeYear").value);
+  let monthTotal=0,yearTotal=0;
+  Object.keys(financeDaily).forEach(k=>{const v=financeAmount(k);if(k.startsWith(year+"-"))yearTotal+=v;if(k.startsWith(`${year}-${String(month+1).padStart(2,"0")}-`))monthTotal+=v;});
+  document.getElementById("financeMonthTotal").textContent=money(monthTotal);
+  document.getElementById("financeYearTotal").textContent=money(yearTotal);
+  const host=document.getElementById("financeWeeks");host.innerHTML="";
+  const first=new Date(year,month,1),last=new Date(year,month+1,0);
+  let cursor=new Date(first);cursor.setDate(cursor.getDate()-((cursor.getDay()+6)%7));
+  while(cursor<=last){
+    const weekStart=new Date(cursor),days=[];
+    for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);days.push(d);}
+    const inMonth=days.filter(d=>d.getMonth()===month);
+    if(inMonth.length){
+      const week=document.createElement("div");week.className="finance-week";
+      const weekSum=inMonth.reduce((sum,d)=>sum+financeAmount(financeDateKey(year,month,d.getDate())),0);
+      week.innerHTML=`<div class="finance-week-head"><span>Week of ${weekStart.toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span><span class="finance-week-total">${money(weekSum)}</span></div>`;
+      days.forEach(d=>{
+        if(d.getMonth()!==month)return;
+        const key=financeDateKey(year,month,d.getDate()),row=document.createElement("div");row.className="finance-day";
+        row.innerHTML=`<div class="finance-day-name">${d.toLocaleDateString("en-US",{weekday:"long"})}<small>${d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}</small></div><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="$0.00" aria-label="Income for ${key}" value="${financeDaily[key]??""}" onchange="setFinanceAmount('${key}',this.value)">`;
+        week.appendChild(row);
+      });
+      host.appendChild(week);
+    }
+    cursor.setDate(cursor.getDate()+7);
+  }
+}
+function setFinanceAmount(key,value){
+  if(value===""){delete financeDaily[key];}
+  else{const n=Number(value);if(!Number.isFinite(n)||n<0){alert("Enter a valid amount of $0 or more.");renderFinance();return;}financeDaily[key]=Math.round(n*100)/100;}
+  saveFinance();renderFinance();
+}
+function exportFinanceCSV(){
+  const rows=[["Date","Daily Income"]];
+  Object.keys(financeDaily).sort().forEach(k=>rows.push([k,financeDaily[k]]));
+  const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="Divine-Branding-Finance.csv";a.click();URL.revokeObjectURL(url);
+}
+function importFinanceFile(event){
+  const file=event.target.files&&event.target.files[0];if(!file)return;
+  if(!window.XLSX){alert("Spreadsheet reader couldn't load. Check your internet connection and try again.");event.target.value="";return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const workbook=XLSX.read(reader.result,{type:"array",cellDates:true});
+      const sheet=workbook.Sheets[workbook.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
+      const year=Number(document.getElementById("financeYear").value)||new Date().getFullYear();
+      const imported={};let count=0;
+      const monthMap={jan:0,january:0,feb:1,february:1,mar:2,march:2,apr:3,april:3,may:4,jun:5,june:5,jul:6,july:6,aug:7,august:7,sep:8,sept:8,september:8,oct:9,october:9,nov:10,november:10,dec:11,december:11};
+      const dayMap={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
+      // Parse the uploaded weekly layout: a week heading, weekday labels, and amounts alongside.
+      for(let r=0;r<rows.length;r++){
+        const row=rows[r]||[];
+        for(let c=0;c<row.length;c++){
+          const label=String(row[c]??"").trim();
+          const match=label.match(/^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})\s*[-–]\s*(\d{1,2})/i);
+          if(!match)continue;
+          const m=monthMap[match[1].toLowerCase()],startDay=Number(match[2]),endDay=Number(match[3]);
+          if(m===undefined)continue;
+          const start=new Date(year,m,startDay),end=new Date(year,m,endDay);
+          for(let rr=r+1;rr<Math.min(rows.length,r+12);rr++){
+            const cells=rows[rr]||[],dayLabel=String(cells[c]??"").trim().toLowerCase();
+            if(dayLabel.startsWith("weekly total"))break;
+            const dow=dayMap[dayLabel];if(dow===undefined)continue;
+            const raw=cells[c+1];if(raw===null||raw===undefined||raw==="")continue;
+            const amount=typeof raw==="number"?raw:Number(String(raw).replace(/[$,]/g,""));
+            if(!Number.isFinite(amount)||amount<0)continue;
+            const date=new Date(start);while(date<=end&&date.getDay()!==dow)date.setDate(date.getDate()+1);
+            if(date<=end&&date.getMonth()===m){const key=financeDateKey(year,m,date.getDate());imported[key]=Math.round(amount*100)/100;count++;}
+          }
+        }
+      }
+      // Also accept simple sheets with Date and Income/Amount columns.
+      if(!count&&rows.length>1){
+        const header=(rows[0]||[]).map(v=>String(v??"").toLowerCase());
+        const dc=header.findIndex(v=>/date/.test(v)),ac=header.findIndex(v=>/(income|amount|revenue|sales|earned)/.test(v));
+        if(dc>=0&&ac>=0)for(let r=1;r<rows.length;r++){
+          const d=rows[r][dc],raw=rows[r][ac];if(!d||raw===null||raw==="")continue;
+          const date=d instanceof Date?d:new Date(d),amount=Number(String(raw).replace(/[$,]/g,""));
+          if(Number.isFinite(date.getTime())&&Number.isFinite(amount)&&amount>=0){const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;imported[key]=Math.round(amount*100)/100;count++;}
+        }
+      }
+      if(!count)throw new Error("No daily income entries found. Use the weekly layout or columns named Date and Income/Amount.");
+      if(!confirm(`Import ${count} daily entries into ${year}? Existing amounts on matching dates will be replaced.`))return;
+      financeDaily={...financeDaily,...imported};saveFinance();renderFinance();alert(`Imported ${count} daily entries successfully.`);
+    }catch(err){alert("Import failed: "+err.message);}
+    finally{event.target.value="";}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
 render();
 renderVinyl();
+initFinanceSelectors();
+renderFinance();
 </script>
 
 </body></html>
