@@ -398,6 +398,7 @@ function updateBackupReminder(){
   if(!reminder)return;
   const done=localStorage.getItem(monthlyBackupKey)===currentBackupMonth();
   reminder.classList.toggle("is-due",!done);
+  reminder.style.display=done?"none":"flex";
   document.getElementById("backupReminderTitle").textContent=done?"Monthly backup downloaded":"Monthly backup is due";
   document.getElementById("backupReminderNote").textContent=done
     ?"Your latest backup for this month was downloaded. Keep the file somewhere safe."
