@@ -80,6 +80,37 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 .finance-day input{width:100%;border:1px solid #d0d5dd;border-radius:8px;padding:9px 10px;font:inherit;text-align:right}
 @media(max-width:700px){.finance-weeks{grid-template-columns:1fr}.finance-totals{gap:8px}.finance-total-card{padding:13px}.finance-total-value{font-size:23px}.finance-picker select{min-width:115px}}
 
+
+/* Expenses */
+.expense-summary{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px}
+.expense-total-card{background:#fff;border:1px solid #e5e9f0;border-radius:15px;padding:17px 19px;box-shadow:0 4px 16px #1018280b}
+.expense-total-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#667085}
+.expense-total-value{font-size:30px;font-weight:850;margin-top:7px;color:#101828}
+.expense-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.expense-picker{display:flex;flex-direction:column;gap:5px}
+.expense-picker label{font-size:12px;font-weight:750;color:#475467}
+.expense-picker select{min-width:125px;border:1px solid #d0d5dd;border-radius:10px;padding:11px 12px;background:white;color:#172033;font:inherit}
+.expense-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.expense-category{background:#fff;border:1px solid #e5e9f0;border-radius:15px;padding:16px;box-shadow:0 3px 12px #1018280b;min-width:0}
+.expense-category-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}
+.expense-category-head h2{font-size:17px;margin:0}
+.expense-category-total{font-weight:800;font-size:14px;color:#344054}
+.expense-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.expense-form label{font-size:11px;color:#667085;margin:0 0 5px}
+.expense-form input{padding:10px;font-size:14px}
+.expense-form button{grid-column:1/-1;margin-top:2px}
+.expense-list{margin-top:14px;border-top:1px solid #eaecf0;padding-top:8px}
+.expense-entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #f2f4f7}
+.expense-entry:last-child{border-bottom:0}
+.expense-entry-date{font-size:12px;color:#667085}
+.expense-entry-amount{font-weight:800;font-size:14px;white-space:nowrap}
+.expense-entry-actions{display:flex;gap:4px}
+.expense-entry-actions button{font-size:11px;padding:5px 7px}
+.expense-empty{font-size:13px;color:#98a2b3;text-align:center;padding:16px 4px}
+.expense-category-help{font-size:12px;color:#667085;margin:-6px 0 12px}
+@media(max-width:850px){.expense-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.expense-summary{gap:8px}.expense-total-card{padding:13px}.expense-total-value{font-size:23px}.expense-grid{grid-template-columns:1fr}.expense-form{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -94,6 +125,7 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
   <button id="projectsTab" class="nav-btn active" onclick="showPage('projects')">Projects</button>
   <button id="vinylTab" class="nav-btn" onclick="showPage('vinyl')">Vinyl Management</button>
   <button id="financeTab" class="nav-btn" onclick="showPage('finance')">Finance</button>
+  <button id="expensesTab" class="nav-btn" onclick="showPage('expenses')">Expenses</button>
 </div>
 
 <section id="projectsPage" class="page active">
@@ -127,6 +159,19 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
   </div>
   <div class="finance-help">Enter the amount earned each day. Weekly and monthly totals update automatically and save on this device.</div>
   <div id="financeWeeks" class="finance-weeks"></div>
+</section>
+
+<section id="expensesPage" class="page">
+  <div class="expense-summary">
+    <div class="expense-total-card"><div class="expense-total-label">Total Spent This Month</div><div class="expense-total-value" id="expenseMonthTotal">$0.00</div></div>
+    <div class="expense-total-card"><div class="expense-total-label">Total Spent This Year</div><div class="expense-total-value" id="expenseYearTotal">$0.00</div></div>
+  </div>
+  <div class="expense-toolbar">
+    <div class="expense-picker"><label for="expenseMonth">Month</label><select id="expenseMonth" onchange="renderExpenses()"></select></div>
+    <div class="expense-picker"><label for="expenseYear">Year</label><select id="expenseYear" onchange="renderExpenses()"></select></div>
+    <button class="secondary" onclick="exportExpensesCSV()">Export Expenses CSV</button>
+  </div>
+  <div class="expense-grid" id="expenseGrid"></div>
 </section>
 </main>
 
@@ -235,15 +280,18 @@ function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 
 
 function showPage(page){
-  const isVinyl=page==="vinyl",isFinance=page==="finance";
+  const isVinyl=page==="vinyl",isFinance=page==="finance",isExpenses=page==="expenses";
   document.getElementById("projectsPage").classList.toggle("active",page==="projects");
   document.getElementById("vinylPage").classList.toggle("active",isVinyl);
   document.getElementById("financePage").classList.toggle("active",isFinance);
+  document.getElementById("expensesPage").classList.toggle("active",isExpenses);
   document.getElementById("projectsTab").classList.toggle("active",page==="projects");
   document.getElementById("vinylTab").classList.toggle("active",isVinyl);
   document.getElementById("financeTab").classList.toggle("active",isFinance);
+  document.getElementById("expensesTab").classList.toggle("active",isExpenses);
   if(isVinyl)renderVinyl();
   if(isFinance)renderFinance();
+  if(isExpenses)renderExpenses();
 }
 
 function openVinylModal(){
@@ -326,7 +374,7 @@ function renderVinyl(){
   });
 }
 function exportBackup(){
-  const backup={app:"DB Manage",version:2,exportedAt:new Date().toISOString(),projects,vinylRolls,financeDaily};
+  const backup={app:"DB Manage",version:3,exportedAt:new Date().toISOString(),projects,vinylRolls,financeDaily,expenses};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download="DB-Manage-backup.json";a.click();URL.revokeObjectURL(url);
@@ -339,7 +387,7 @@ function importBackup(event){
       const data=JSON.parse(reader.result);
       if(!data||!Array.isArray(data.projects)||!Array.isArray(data.vinylRolls))throw new Error("This is not a DB Manage backup.");
       if(!confirm("Import this backup and replace the projects and vinyl currently saved in this browser?"))return;
-      projects=data.projects;vinylRolls=data.vinylRolls;if(data.financeDaily&&typeof data.financeDaily==="object")financeDaily=data.financeDaily;saveProjects();saveVinyl();saveFinance();render();renderVinyl();renderFinance();
+      projects=data.projects;vinylRolls=data.vinylRolls;if(data.financeDaily&&typeof data.financeDaily==="object")financeDaily=data.financeDaily;if(Array.isArray(data.expenses))expenses=data.expenses;saveProjects();saveVinyl();saveFinance();saveExpenses();render();renderVinyl();renderFinance();renderExpenses();
       alert("Backup imported successfully.");
     }catch(e){alert("Could not import backup: "+e.message);}
     finally{event.target.value="";}
@@ -457,10 +505,111 @@ function importFinanceFile(event){
   reader.readAsArrayBuffer(file);
 }
 
+
+// Expenses tracker. Each purchase is a separate dated entry saved on this device.
+const expensesKey="divineBusinessExpenses";
+const expenseCategories=["Vinyl","Ads","Others"];
+let expenses=readExpenseStore();
+function readExpenseStore(){
+  try{const value=JSON.parse(localStorage.getItem(expensesKey)||"[]");return Array.isArray(value)?value:[];}
+  catch(e){return [];}
+}
+function saveExpenses(){localStorage.setItem(expensesKey,JSON.stringify(expenses));}
+function ensureExpenseYear(year){
+  const select=document.getElementById("expenseYear");
+  if(![...select.options].some(option=>Number(option.value)===Number(year))){
+    const option=document.createElement("option");option.value=year;option.textContent=year;
+    select.add(option);
+  }
+}
+function initExpenseSelectors(){
+  const ms=document.getElementById("expenseMonth"),ys=document.getElementById("expenseYear");
+  if(!ms.options.length)financeMonths.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;ms.appendChild(o);});
+  if(!ys.options.length){
+    const current=new Date().getFullYear();
+    const years=new Set([current-1,current,current+1]);
+    expenses.forEach(e=>{if(e.date&&/^\d{4}-/.test(e.date))years.add(Number(e.date.slice(0,4)));});
+    [...years].sort((a,b)=>a-b).forEach(y=>{const o=document.createElement("option");o.value=y;o.textContent=y;ys.appendChild(o);});
+    ys.value=current;
+  }
+  if(!ms.dataset.ready){ms.value=new Date().getMonth();ms.dataset.ready="1";}
+}
+function expenseInSelectedPeriod(e,year,month){
+  return !!e.date&&e.date.startsWith(`${year}-${String(month+1).padStart(2,"0")}-`);
+}
+function renderExpenses(){
+  initExpenseSelectors();
+  const month=Number(document.getElementById("expenseMonth").value);
+  const year=Number(document.getElementById("expenseYear").value);
+  const monthTotal=expenses.reduce((sum,e)=>sum+(expenseInSelectedPeriod(e,year,month)?Number(e.amount)||0:0),0);
+  const yearTotal=expenses.reduce((sum,e)=>sum+(e.date&&e.date.startsWith(year+"-")?Number(e.amount)||0:0),0);
+  document.getElementById("expenseMonthTotal").textContent=money(monthTotal);
+  document.getElementById("expenseYearTotal").textContent=money(yearTotal);
+  const grid=document.getElementById("expenseGrid");grid.innerHTML="";
+  expenseCategories.forEach(category=>{
+    const entries=expenses.filter(e=>e.category===category&&e.date&&e.date.startsWith(year+"-"))
+      .sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+    const periodEntries=entries.filter(e=>expenseInSelectedPeriod(e,year,month));
+    const categoryTotal=periodEntries.reduce((sum,e)=>sum+(Number(e.amount)||0),0);
+    const card=document.createElement("section");card.className="expense-category";
+    const categoryId=category.toLowerCase();
+    card.innerHTML=`
+      <div class="expense-category-head"><h2>${category}</h2><span class="expense-category-total">${money(categoryTotal)} this month</span></div>
+      <div class="expense-category-help">Add a dated expense below.</div>
+      <form class="expense-form" onsubmit="addExpense(event,'${category}')">
+        <div><label for="expenseDate-${categoryId}">Date</label><input id="expenseDate-${categoryId}" type="date" value="${new Date().toISOString().slice(0,10)}" required></div>
+        <div><label for="expenseAmount-${categoryId}">Amount spent ($)</label><input id="expenseAmount-${categoryId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div>
+        <button class="primary" type="submit">+ Add ${category} Expense</button>
+      </form>
+      <div class="expense-list" id="expenseList-${categoryId}"></div>`;
+    grid.appendChild(card);
+    const list=card.querySelector(`#expenseList-${categoryId}`);
+    if(!entries.length){list.innerHTML='<div class="expense-empty">No expenses recorded for this year.</div>';return;}
+    entries.forEach(e=>{
+      const row=document.createElement("div");row.className="expense-entry";
+      const date=new Date(e.date+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+      row.innerHTML=`<div><div class="expense-entry-date">${date}</div><div class="expense-entry-amount">${money(e.amount)}</div></div>
+        <div class="expense-entry-actions"><button class="secondary" type="button" onclick="editExpense('${String(e.id)}')">Edit</button><button class="secondary" type="button" onclick="deleteExpense('${String(e.id)}')">Delete</button></div>`;
+      list.appendChild(row);
+    });
+  });
+}
+function addExpense(event,category){
+  event.preventDefault();
+  const date=document.getElementById(`expenseDate-${category.toLowerCase()}`).value;
+  const amount=Number(document.getElementById(`expenseAmount-${category.toLowerCase()}`).value);
+  if(!date)return alert("Choose an expense date.");
+  if(!Number.isFinite(amount)||amount<=0)return alert("Enter an amount greater than $0.");
+  ensureExpenseYear(Number(date.slice(0,4)));
+  expenses.push({id:String(Date.now())+"-"+Math.random().toString(36).slice(2,7),category,date,amount:Math.round(amount*100)/100});
+  saveExpenses();renderExpenses();
+}
+function editExpense(id){
+  const e=expenses.find(x=>String(x.id)===String(id));if(!e)return;
+  const date=prompt("Expense date (YYYY-MM-DD):",e.date);if(date===null)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(new Date(date+"T00:00:00").getTime()))return alert("Enter a valid date in YYYY-MM-DD format.");
+  const raw=prompt("Amount spent ($):",String(e.amount));if(raw===null)return;
+  const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0)return alert("Enter an amount greater than $0.");
+  ensureExpenseYear(Number(date.slice(0,4)));
+  e.date=date;e.amount=Math.round(amount*100)/100;saveExpenses();renderExpenses();
+}
+function deleteExpense(id){
+  const e=expenses.find(x=>String(x.id)===String(id));if(!e)return;
+  if(confirm(`Delete this ${e.category} expense of ${money(e.amount)}?`)){expenses=expenses.filter(x=>String(x.id)!==String(id));saveExpenses();renderExpenses();}
+}
+function exportExpensesCSV(){
+  const rows=[["Category","Date","Amount"],...expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.category,e.date,Number(e.amount)||0])];
+  const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="DB-Manage-Expenses.csv";a.click();URL.revokeObjectURL(url);
+}
+
 render();
 renderVinyl();
 initFinanceSelectors();
 renderFinance();
+initExpenseSelectors();
+renderExpenses();
 </script>
 
 </body></html>
