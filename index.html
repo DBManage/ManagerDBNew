@@ -95,9 +95,9 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 .expense-category-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}
 .expense-category-head h2{font-size:17px;margin:0}
 .expense-category-total{font-weight:800;font-size:14px;color:#344054}
-.expense-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.expense-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;row-gap:12px}
 .expense-form label{font-size:11px;color:#667085;margin:0 0 5px}
-.expense-form input{padding:10px;font-size:14px}
+.expense-form input{box-sizing:border-box;width:100%;min-width:0;padding:10px;font-size:14px}
 .expense-form button{grid-column:1/-1;margin-top:2px}
 .expense-list{margin-top:14px;border-top:1px solid #eaecf0;padding-top:8px}
 .expense-entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #f2f4f7}
@@ -110,6 +110,16 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
 .expense-category-help{font-size:12px;color:#667085;margin:-6px 0 12px}
 @media(max-width:850px){.expense-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.expense-summary{gap:8px}.expense-total-card{padding:13px}.expense-total-value{font-size:23px}.expense-grid{grid-template-columns:1fr}.expense-form{grid-template-columns:1fr 1fr}}
+
+
+/* Monthly backup reminder */
+.backup-reminder{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:13px 16px;border:1px solid #d9e3f0;border-radius:13px;background:#f8fafc}
+.backup-reminder-copy{min-width:200px;flex:1}
+.backup-reminder-title{font-size:14px;font-weight:800;color:#182230}
+.backup-reminder-note{font-size:12px;color:#667085;margin-top:3px}
+.backup-reminder button{white-space:nowrap}
+.backup-reminder.is-due{border-color:#f2d49b;background:#fffbf2}
+@media(max-width:560px){.backup-reminder{align-items:stretch}.backup-reminder button{width:100%}}
 
 </style>
 </head>
@@ -126,6 +136,14 @@ input,select{width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:10px
   <button id="vinylTab" class="nav-btn" onclick="showPage('vinyl')">Vinyl Management</button>
   <button id="financeTab" class="nav-btn" onclick="showPage('finance')">Finance</button>
   <button id="expensesTab" class="nav-btn" onclick="showPage('expenses')">Expenses</button>
+</div>
+
+<div class="backup-reminder" id="backupReminder">
+  <div class="backup-reminder-copy">
+    <div class="backup-reminder-title" id="backupReminderTitle">Your information is saved on this phone</div>
+    <div class="backup-reminder-note" id="backupReminderNote">Download a monthly backup file and keep it somewhere safe.</div>
+  </div>
+  <button class="secondary" type="button" onclick="exportBackup()">Download Monthly Backup</button>
 </div>
 
 <section id="projectsPage" class="page active">
@@ -373,11 +391,27 @@ function renderVinyl(){
     grid.appendChild(card);
   });
 }
+function currentBackupMonth(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;}
+const monthlyBackupKey="dbManageLastMonthlyBackup";
+function updateBackupReminder(){
+  const reminder=document.getElementById("backupReminder");
+  if(!reminder)return;
+  const done=localStorage.getItem(monthlyBackupKey)===currentBackupMonth();
+  reminder.classList.toggle("is-due",!done);
+  document.getElementById("backupReminderTitle").textContent=done?"Monthly backup downloaded":"Monthly backup is due";
+  document.getElementById("backupReminderNote").textContent=done
+    ?"Your latest backup for this month was downloaded. Keep the file somewhere safe."
+    :"Your information auto-saves on this phone. Download a backup file once a month for extra protection.";
+}
 function exportBackup(){
   const backup={app:"DB Manage",version:3,exportedAt:new Date().toISOString(),projects,vinylRolls,financeDaily,expenses};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
-  a.href=url;a.download="DB-Manage-backup.json";a.click();URL.revokeObjectURL(url);
+  const d=new Date();const stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  a.href=url;a.download=`DB-Manage-Backup-${stamp}.json`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  localStorage.setItem(monthlyBackupKey,currentBackupMonth());
+  updateBackupReminder();
 }
 function importBackup(event){
   const file=event.target.files&&event.target.files[0];if(!file)return;
@@ -388,7 +422,7 @@ function importBackup(event){
       if(!data||!Array.isArray(data.projects)||!Array.isArray(data.vinylRolls))throw new Error("This is not a DB Manage backup.");
       if(!confirm("Import this backup and replace the projects and vinyl currently saved in this browser?"))return;
       projects=data.projects;vinylRolls=data.vinylRolls;if(data.financeDaily&&typeof data.financeDaily==="object")financeDaily=data.financeDaily;if(Array.isArray(data.expenses))expenses=data.expenses;saveProjects();saveVinyl();saveFinance();saveExpenses();render();renderVinyl();renderFinance();renderExpenses();
-      alert("Backup imported successfully.");
+      updateBackupReminder();alert("Backup imported successfully.");
     }catch(e){alert("Could not import backup: "+e.message);}
     finally{event.target.value="";}
   };
@@ -610,6 +644,7 @@ initFinanceSelectors();
 renderFinance();
 initExpenseSelectors();
 renderExpenses();
+updateBackupReminder();
 </script>
 
 </body></html>
